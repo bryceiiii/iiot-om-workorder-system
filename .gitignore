@@ -1,0 +1,17 @@
+# Build & local tools
+.tools/
+backend/target/
+backend/data/*.db
+backend/data/*.db-shm
+backend/data/*.db-wal
+frontend/node_modules/
+frontend/dist/
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
