@@ -1,7 +1,7 @@
 import os
 import docx
 from docx.shared import Pt, Cm, Inches, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
 from docx.enum.section import WD_SECTION
 from docx.oxml import OxmlElement
@@ -359,42 +359,48 @@ def build_front_matter(doc):
     r_ekw2 = p_ekw.add_run("Industrial Internet; Spring Boot 3.x; Vue 3; RBAC; JWT Authentication; Work Order Workflow")
     set_run_font(r_ekw2, "Times New Roman", "Times New Roman", 12, bold=False)
 
-    # 目录
+    # 目录（严格对齐温州理工学院模板：右对齐制表位 + 点状前导符 + 宋体小四常规）
     add_heading_1(doc, "目  录", page_break_before=True)
     toc_entries = [
-        ("摘要", "I", True),
-        ("Abstract", "II", True),
-        ("1 绪论", "1", True),
-        ("    1.1 研究背景与意义", "1", False),
-        ("    1.2 国内外研究现状", "1", False),
-        ("    1.3 技术栈选型与考核目标对照", "2", False),
-        ("2 相关理论与核心需求分析", "3", True),
-        ("    2.1 Spring Boot 3.x 分层架构与 RESTful 规范", "3", False),
-        ("    2.2 RBAC 权限模型与 JWT 安全认证原理", "3", False),
-        ("    2.3 目标用户、角色与功能清单分析", "4", False),
-        ("3 系统总体架构与数据库设计", "6", True),
-        ("    3.1 系统总体架构设计", "6", False),
-        ("    3.2 后端 MVC 分层架构与包结构设计", "7", False),
-        ("    3.3 RBAC 权限矩阵与动态生效设计", "8", False),
-        ("    3.4 数据库建模与 ER 图设计", "9", False),
-        ("4 核心功能实现与安全验证", "12", True),
-        ("    4.1 认证体系与服务端退出失效实现", "12", False),
-        ("    4.2 接口级权限强制校验与防水平越权实现", "13", False),
-        ("    4.3 工业设备与运维工单跨角色状态流转实现", "14", False),
-        ("    4.4 RESTful 接口规范、统一异常处理与测试验证", "15", False),
-        ("5 总结与展望", "18", True),
-        ("    5.1 总结", "18", False),
-        ("    5.2 展望", "18", False),
-        ("参考文献", "19", True),
-        ("致谢", "20", True),
+        ("摘要", "I", 1),
+        ("Abstract", "II", 1),
+        ("1 绪论", "1", 1),
+        ("1.1 研究背景与意义", "1", 2),
+        ("1.2 国内外研究现状", "1", 2),
+        ("1.3 技术栈选型与考核目标对照", "2", 2),
+        ("2 相关理论与核心需求分析", "3", 1),
+        ("2.1 Spring Boot 3.x 分层架构与 RESTful 规范", "3", 2),
+        ("2.2 RBAC 权限模型与 JWT 安全认证原理", "3", 2),
+        ("2.3 目标用户、角色与功能清单分析", "4", 2),
+        ("3 系统总体架构与数据库设计", "6", 1),
+        ("3.1 系统总体架构设计", "6", 2),
+        ("3.2 后端 MVC 分层架构与包结构设计", "7", 2),
+        ("3.3 RBAC 权限矩阵与动态生效设计", "8", 2),
+        ("3.4 数据库建模与 ER 图设计", "9", 2),
+        ("4 核心功能实现与安全验证", "12", 1),
+        ("4.1 认证体系与服务端退出失效实现", "12", 2),
+        ("4.2 接口级权限强制校验与防水平越权实现", "13", 2),
+        ("4.3 工业设备与运维工单跨角色状态流转实现", "15", 2),
+        ("4.4 RESTful 接口规范、统一异常处理与测试验证", "17", 2),
+        ("5 总结与展望", "20", 1),
+        ("5.1 总结", "20", 2),
+        ("5.2 展望", "20", 2),
+        ("参考文献", "21", 1),
+        ("致谢", "22", 1),
     ]
-    for title, pg, is_top in toc_entries:
+    # 正文有效宽度 = 21.0 - 3.17 * 2 = 14.66 cm
+    for title, pg, level in toc_entries:
         p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(3 if is_top else 1.5)
+        p.paragraph_format.line_spacing = 1.35
+        p.paragraph_format.space_before = Pt(2)
         p.paragraph_format.space_after = Pt(2)
-        dots = "." * max(8, 56 - len(title) * 2)
-        r = p.add_run(f"{title} {dots} {pg}")
-        set_run_font(r, "黑体" if is_top else "宋体", "Times New Roman", 11, bold=is_top)
+        if level == 2:
+            p.paragraph_format.left_indent = Cm(0.85)
+        p.paragraph_format.tab_stops.add_tab_stop(
+            Cm(14.66), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS
+        )
+        r_title = p.add_run(f"{title}\t{pg}")
+        set_run_font(r_title, "宋体", "Times New Roman", 12, bold=False)
 
 
 def build_body_chapters(doc):
