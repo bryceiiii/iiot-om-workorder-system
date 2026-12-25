@@ -232,3 +232,20 @@ npm run dev
 ## 12. AI 使用说明与核心提示词
 
 本项目开发过程中使用 AI 工具辅助设计架构、编写样板代码与测试用例，并经本人逐行审查、修改与端到端测试验证。详细 AI 使用说明、核心提示词原文、对应代码文件及修改说明请查阅：[docs/prompts.md](docs/prompts.md)。
+
+---
+
+## 13. 系统真实运行效果截图
+
+| 登录认证与演示账号切换 | 工业设备台账与服务端分页筛选 |
+| :---: | :---: |
+| ![登录界面](figures/screen_01_login.png) | ![设备台账](figures/screen_02_devices.png) |
+
+| 运维工单与跨角色状态流转 | RBAC 角色与 18 项接口权限动态分配 |
+| :---: | :---: |
+| ![运维工单](figures/screen_03_workorders.png) | ![RBAC角色权限](figures/screen_04_rbac_roles.png) |
+
+| 操作员越权新增设备后端强制返回 403 | SpringDoc / Swagger UI 在线接口文档 |
+| :---: | :---: |
+| ![403拦截实景](figures/screen_05_403_demo.png) | ![Swagger UI](figures/screen_06_swagger.png) |
+

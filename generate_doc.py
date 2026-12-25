@@ -561,11 +561,17 @@ def build_body_chapters(doc):
 
     add_figure(doc, "fig_4_1_auth_flow.png", "图 4-1 登录认证、携带 Token 到接口权限校验完整流程图", width_cm=14.8)
 
-    add_body(doc, "关键安全实现细节如下：（1）用户注册时，后端通过正则校验密码长度 ≥ 6 位且同时包含字母与数字，校验用户名唯一性后调用 BCryptPasswordEncoder 进行不可逆加盐哈希存储，并自动在 sys_user_role 表中绑定最低权限角色 OPERATOR；任何接口返回的 UserVO 均不包含密码字段。（2）用户登录时，若账号不存在或密码比对失败，后端统一返回“用户名或密码错误”，防止攻击者枚举有效账号；登录成功则签发带过期时间（如 2 小时）与当前 tokenVersion 的 JWT。（3）退出登录时，后端将该用户的 tokenVersion 递增（并可选将当前 Token 的 JTI 写入 Redis 黑名单），此后使用旧 Token 访问任何受保护接口均会被 JwtAuthenticationFilter 拦截并返回 HTTP 401。")
+    add_body(doc, "关键安全实现细节如下：（1）用户注册时，后端通过正则校验密码长度 ≥ 6 位且同时包含字母与数字，校验用户名唯一性后调用 BCryptPasswordEncoder 进行不可逆加盐哈希存储，并自动在 sys_user_role 表中绑定最低权限角色 OPERATOR；任何接口返回的 UserVO 均不包含密码字段。（2）用户登录时，若账号不存在或密码比对失败，后端统一返回“用户名或密码错误”，防止攻击者枚举有效账号；登录成功则签发带过期时间（2 小时）与当前 tokenVersion 的 JWT。（3）退出登录时，后端将该用户的 tokenVersion 递增并将当前 Token 的 JTI 写入持久化黑名单表 sys_token_blacklist，此后使用旧 Token 访问任何受保护接口均会被 JwtAuthenticationFilter 拦截并返回 HTTP 401。真实运行的 Vue 3 登录与注册认证界面如图 4-2 所示。")
+
+    add_figure(doc, "screen_01_login.png", "图 4-2 Vue 3 登录认证与演示账号一键切换界面实景图", width_cm=14.4)
 
     add_heading_2(doc, "4.2 接口级权限强制校验与防水平越权实现")
     add_body(doc, "系统在 Spring Security 配置类中启用 @EnableMethodSecurity，每个业务 Controller 方法均声明细粒度权限注解（例如 @PreAuthorize(\"hasAuthority('device:create')\")），绕过前端直接通过 Postman/curl 调用无权接口时，服务端 AccessDeniedHandler 强制返回 HTTP 403。当管理员修改角色权限后，JwtAuthenticationFilter 每次请求通过 UserDetailsService 实时加载用户当前角色与权限集合（或清除对应角色缓存），保证权限变更在刷新或重新登录后立即生效。")
-    add_body(doc, "针对普通操作员修改或删除工单的接口，Service 层额外实施严格的数据归属校验（防水平越权）：读取当前 SecurityContext 中的登录用户 ID，若用户不具备超级管理员角色，则强制比对目标工单的 creator_id 是否等于当前用户 ID，且校验工单必须仍处于 PENDING 状态；一旦检测到用户尝试篡改 URL 中的工单 ID 以操作他人数据，后端立即抛出 ForbiddenException 并返回 403。")
+    add_body(doc, "针对普通操作员修改或删除工单的接口，Service 层额外实施严格的数据归属校验（防水平越权）：读取当前 SecurityContext 中的登录用户 ID，若用户不具备超级管理员角色，则强制比对目标工单的 creator_id 是否等于当前用户 ID，且校验工单必须仍处于 PENDING 状态；一旦检测到用户尝试篡改 URL 中的工单 ID 以操作他人数据，后端立即抛出 ForbiddenException 并返回 403。真实运行的 RBAC 角色权限动态分配界面与普通操作员越权操作触发后端 HTTP 403 强制拦截实景分别如图 4-3 和图 4-4 所示。")
+
+    add_figure(doc, "screen_04_rbac_roles.png", "图 4-3 RBAC 角色与 18 项接口级权限动态分配界面实景图", width_cm=14.6)
+
+    add_figure(doc, "screen_05_403_demo.png", "图 4-4 操作员越权新增设备触发后端 HTTP 403 强制拦截实景图", width_cm=14.6)
 
     add_three_line_table(
         doc,
@@ -584,14 +590,20 @@ def build_body_chapters(doc):
     )
 
     add_heading_2(doc, "4.3 工业设备与运维工单跨角色状态流转实现")
-    add_body(doc, "工业设备（biz_device）与运维工单（biz_work_order）构成核心 1:N 业务关系：一台工业设备可对应多条历史故障报修工单与点检记录。运维工单设计了典型的跨角色有限状态机（FSM），不同角色仅能触发自身职责范围内的合法状态迁移，如图 4-2 所示。")
+    add_body(doc, "工业设备（biz_device）与运维工单（biz_work_order）构成核心 1:N 业务关系：一台工业设备可对应多条历史故障报修工单与点检记录。运维工单设计了典型的跨角色有限状态机（FSM），不同角色仅能触发自身职责范围内的合法状态迁移，如图 4-5 所示。")
 
-    add_figure(doc, "fig_4_2_workorder_fsm.png", "图 4-2 工业设备运维工单跨角色状态流转与非法跳转拦截图", width_cm=14.6)
+    add_figure(doc, "fig_4_2_workorder_fsm.png", "图 4-5 工业设备运维工单跨角色状态流转与非法跳转拦截图", width_cm=14.6)
 
-    add_body(doc, "为确保状态转移的严密性，设工单状态集合 S = {PENDING, IN_PROGRESS, COMPLETED, REJECTED}，合法状态转移函数 δ 在 Service 层通过显式白名单映射严格定义，任何不在合法转移集合中的跳转请求（如在 PENDING 状态下直接调用完成接口，或对已处于 COMPLETED/REJECTED 终态的工单再次接单或修改）均会被后端直接拒绝，并返回 HTTP 400 及清晰错误提示。同时，接单与完工操作在同一数据库事务内联动更新关联设备的运行状态（FAULT ↔ RUNNING），保证业务数据强一致性。")
+    add_body(doc, "为确保状态转移的严密性，设工单状态集合 S = {PENDING, IN_PROGRESS, COMPLETED, REJECTED}，合法状态转移函数 δ 在 Service 层通过显式白名单映射严格定义，任何不在合法转移集合中的跳转请求（如在 PENDING 状态下直接调用完成接口，或对已处于 COMPLETED/REJECTED 终态的工单再次接单或修改）均会被后端直接拒绝，并返回 HTTP 400 及清晰错误提示。同时，接单与完工操作在同一数据库事务内联动更新关联设备的运行状态（FAULT ↔ RUNNING），保证业务数据强一致性。系统真实运行的工业设备台账管理与运维工单跨角色状态流转界面如图 4-6 和图 4-7 所示。")
+
+    add_figure(doc, "screen_02_devices.png", "图 4-6 工业设备台账管理与服务端分页筛选界面实景图", width_cm=14.6)
+
+    add_figure(doc, "screen_03_workorders.png", "图 4-7 工业运维工单与跨角色状态流转界面实景图", width_cm=14.6)
 
     add_heading_2(doc, "4.4 RESTful 接口规范、统一异常处理与测试验证")
-    add_body(doc, "所有列表查询接口均基于 MyBatis-Plus 分页插件提供服务端分页（page、size 参数）及多条件组合筛选（如设备名称关键词、所属车间、工单状态等），并使用 @Valid + Bean Validation（@NotBlank、@Size、@Pattern 等）完成后端入参校验。系统核心 RESTful API 列表如表 4-2 所示，完整交互式文档可通过 SpringDoc 访问 /swagger-ui.html 查看。")
+    add_body(doc, "所有列表查询接口均基于 MyBatis 分页查询提供服务端分页（page、size 参数）及多条件组合筛选（如设备名称关键词、所属车间、工单状态等），并使用 @Valid + Bean Validation（@NotBlank、@Size、@Pattern 等）完成后端入参校验。系统集成 SpringDoc OpenAPI 自动生成在线交互式接口文档，访问 /swagger-ui.html 即可在线配置 Bearer JWT 并调试全部接口，实景如图 4-8 所示；核心 RESTful API 列表如表 4-2 所示。")
+
+    add_figure(doc, "screen_06_swagger.png", "图 4-8 SpringDoc / Swagger UI 在线 RESTful 接口文档实景图", width_cm=14.6)
 
     add_three_line_table(
         doc,
@@ -696,16 +708,16 @@ def main():
     build_front_matter(doc)
     build_body_chapters(doc)
 
-    target_file = OUTPUT_FILE
+    target_file = os.path.join(
+        OUTPUT_DIR,
+        "工业互联网应用系统后端技术_课程设计任务书_曾聪_24219144111_含工程实景截图版.docx"
+    )
+    doc.save(target_file)
     try:
-        doc.save(target_file)
+        doc.save(OUTPUT_FILE)
     except PermissionError:
-        target_file = os.path.join(
-            OUTPUT_DIR,
-            "工业互联网应用系统后端技术_课程设计任务书_曾聪_24219144111_图文完整版.docx"
-        )
-        doc.save(target_file)
-    print("Successfully generated enhanced docx:", target_file)
+        pass
+    print("Successfully generated enhanced docx with real screenshots:", target_file)
 
 
 if __name__ == "__main__":
