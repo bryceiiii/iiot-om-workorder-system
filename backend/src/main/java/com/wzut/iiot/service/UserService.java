@@ -18,6 +18,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * RBAC 用户管理业务层（操作 sys_user 与 sys_user_role 两张表）
+ *
+ * 关键数据库设计亮点：
+ * 1. 支持单用户多角色：assignRoles 先清空 sys_user_role 中该用户的旧记录，再批量插入新的多条 (user_id, role_id)；
+ * 2. 禁用即刻踢下线：updateStatus 把 status 设为 0 时，同步让 token_version + 1，使该用户手里的旧 JWT 立刻失效返回 401；
+ * 3. 返回数据一律转成 UserVO，绝不把 sys_user.password_hash 返回前端。
+ */
 @Service
 public class UserService {
 
@@ -64,13 +72,14 @@ public class UserService {
 
         SysUser user = new SysUser();
         user.setUsername(username);
-        user.setPasswordHash(passwordEncoder.encode(req.password()));
+        user.setPasswordHash(passwordEncoder.encode(req.password())); // BCrypt 加盐哈希存储
         user.setNickname(req.nickname() == null || req.nickname().isBlank() ? username : req.nickname().trim());
         user.setEmail(email);
         user.setStatus(1);
         user.setTokenVersion(1);
         userMapper.insert(user);
 
+        // 若管理员指定了多角色则按指定写入 sys_user_role，否则默认分配最低权限角色 OPERATOR
         if (req.roleIds() != null && !req.roleIds().isEmpty()) {
             for (Long roleId : req.roleIds()) {
                 if (roleMapper.findById(roleId) == null) {
@@ -116,6 +125,7 @@ public class UserService {
         return toVO(userMapper.findById(id));
     }
 
+    /** 启用/禁用用户：禁用时同步递增 token_version，强制旧 Token 失效 */
     @Transactional
     public UserVO updateStatus(Long id, Integer status) {
         SysUser existing = userMapper.findById(id);
@@ -127,12 +137,12 @@ public class UserService {
         }
         userMapper.updateStatus(id, status);
         if (status == 0) {
-            // 禁用账号后立即使其现有 Token 失效
             userMapper.incrementTokenVersion(id);
         }
         return toVO(userMapper.findById(id));
     }
 
+    /** 为用户分配多角色（先删后插 sys_user_role 关联表） */
     @Transactional
     public UserVO assignRoles(Long id, AssignRolesRequest req) {
         SysUser existing = userMapper.findById(id);
@@ -163,6 +173,7 @@ public class UserService {
         userMapper.deleteById(id);
     }
 
+    /** 数据库实体 SysUser -> 前端视图 UserVO（自动剥离 passwordHash 字段） */
     private UserVO toVO(SysUser u) {
         List<RoleSimpleVO> roles = roleMapper.findRolesByUserId(u.getId()).stream()
                 .map(r -> new RoleSimpleVO(r.getId(), r.getRoleCode(), r.getRoleName()))

@@ -15,6 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * RBAC 角色与权限配置业务层
+ *
+ * 涉及的数据库表：sys_role（角色表）、sys_permission（权限表）、sys_role_permission（角色-权限多对多关联表）。
+ * 管理员在页面上勾选或取消某个角色的权限并点击保存时，本质上就是更新 sys_role_permission 关联表中的记录。
+ */
 @Service
 public class RoleService {
 
@@ -79,7 +85,11 @@ public class RoleService {
     }
 
     /**
-     * 动态分配角色权限：写入 sys_role_permission 表后，JwtAuthenticationFilter 下次请求即按最新权限生效
+     * 【答辩亮点：权限动态配置并即时生效】
+     * 数据库操作采用“先全量清空旧关联、再批量写入新关联”（且包裹在 @Transactional 事务里保证原子性）：
+     * 1. DELETE FROM sys_role_permission WHERE role_id = ?
+     * 2. 循环 INSERT INTO sys_role_permission(role_id, perm_id) VALUES(?, ?)
+     * 因为 JwtAuthenticationFilter 每次请求都实时查库，所以这里提交事务后，该角色用户的下一次请求立即生效！
      */
     @Transactional
     public RoleVO assignPermissions(Long roleId, AssignPermissionsRequest req) {
